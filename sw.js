@@ -1,8 +1,10 @@
 // Palitan ang version number kapag may binago sa lib/ o models/.
-const CACHE = 'face-attendance-v6';
+const CACHE = 'face-attendance-v7';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg',
   'lib/face-api.js',
+  'lib/mesh/face_mesh.js', 'lib/mesh/face_mesh.binarypb', 'lib/mesh/face_mesh_solution_packed_assets_loader.js',
+  'lib/mesh/face_mesh_solution_packed_assets.data', 'lib/mesh/face_mesh_solution_simd_wasm_bin.js', 'lib/mesh/face_mesh_solution_simd_wasm_bin.wasm',
   'models/tiny_face_detector_model-weights_manifest.json', 'models/tiny_face_detector_model.bin',
   'models/face_landmark_68_model-weights_manifest.json', 'models/face_landmark_68_model.bin',
   'models/face_recognition_model-weights_manifest.json', 'models/face_recognition_model.bin'

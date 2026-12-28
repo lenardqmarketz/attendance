@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fil">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,40 +15,42 @@
   <div class="hero">
     <img class="logo" src="logo.svg" alt="QMarketz Corp" width="5610" height="377">
     <h1 data-appname></h1>
-    <p>Time in at time out gamit ang mukha mo.</p>
+    <p>Time in and out using your face.</p>
   </div>
   <div class="stack bottom">
-    <button class="btn primary" data-go="register">Mag-register</button>
-    <button class="btn ghost" data-go="login">Mag-login</button>
+    <button class="btn primary" data-go="register">Register</button>
+    <button class="btn ghost" data-go="login">Log in</button>
   </div>
 </main>
 
 <main id="register" class="screen" hidden>
-  <header class="bar"><button class="back" data-home aria-label="Bumalik">&#8592;</button><h2>Register</h2></header>
+  <header class="bar"><button class="back" data-home aria-label="Back">&#8592;</button><h2>Register</h2></header>
   <form id="registerForm" class="stack" novalidate>
     <label>Employee Number<input name="empNo" autocomplete="off" autocapitalize="characters" maxlength="30" required></label>
-    <label>Gumawa ng 6-digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
-    <label>Ulitin ang PIN<input name="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
+    <label>Full name<input name="fullName" autocomplete="name" autocapitalize="words" maxlength="60" required></label>
+    <label>Nickname (shown in the app)<input name="nickname" autocomplete="nickname" autocapitalize="words" maxlength="20" required></label>
+    <label>Create a 6-digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
+    <label>Confirm PIN<input name="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password" required></label>
     <details class="notice">
       <summary>Privacy notice</summary>
-      <p>Kinokolekta ng <span data-company></span> ang Employee Number, photo, face data (128 na numerong kumakatawan sa mukha mo), GPS location, at oras ng iyong time in at time out.</p>
-      <p>Para lang ito sa attendance at pag-verify ng pagkakakilanlan. Mga awtorisadong admin at HR lang ang may access. Kinukuha lang ang location habang nag-i-scan.</p>
-      <p>Pwede mong hilingin na makita, itama, o burahin ang data mo, o bawiin ang consent mo. Kontakin ang <span data-privacy></span>.</p>
+      <p><span data-company></span> collects your Employee Number, name, nickname, photo, face data (128 numbers that represent your face), GPS location, and the time you clock in and out.</p>
+      <p>This is used only for attendance and to verify your identity. Only authorized admin and HR staff have access. Your location is taken only while you scan.</p>
+      <p>You can ask to see, correct, or delete your data, or withdraw your consent. Contact the <span data-privacy></span>.</p>
     </details>
-    <label class="check"><input type="checkbox" name="consent"> <span>Nabasa ko ang privacy notice at pumapayag akong gamitin ang mukha at location ko para sa attendance.</span></label>
+    <label class="check"><input type="checkbox" name="consent"> <span>I have read the privacy notice and agree to the use of my face and location for attendance.</span></label>
     <p class="error" role="alert"></p>
-    <button class="btn primary">Ituloy sa face scan</button>
+    <button class="btn primary">Continue to face scan</button>
   </form>
 </main>
 
 <main id="login" class="screen" hidden>
-  <header class="bar"><button class="back" data-home aria-label="Bumalik">&#8592;</button><h2>Login</h2></header>
+  <header class="bar"><button class="back" data-home aria-label="Back">&#8592;</button><h2>Log in</h2></header>
   <form id="loginForm" class="stack" novalidate>
     <label>Employee Number<input name="empNo" autocomplete="username" autocapitalize="characters" maxlength="30" required></label>
     <label>6-digit PIN<input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password" required></label>
-    <p class="hint">Isang phone lang ang pwedeng naka-login. Mala-logout ang luma mong phone.</p>
+    <p class="hint">You can be logged in on one phone only. Your old phone will be logged out.</p>
     <p class="error" role="alert"></p>
-    <button class="btn primary">Mag-login</button>
+    <button class="btn primary">Log in</button>
   </form>
 </main>
 
@@ -63,37 +65,37 @@
   <div class="stack bottom">
     <p id="lastPunch" class="hint center"></p>
     <div id="pendingBox" class="panel" hidden>
-      <strong>Hinihintay ang approval</strong>
-      <p>Kailangan munang i-approve ng admin ang registration mo.</p>
-      <button class="btn ghost" id="refreshBtn">I-check ulit</button>
+      <strong>Waiting for approval</strong>
+      <p>An admin needs to approve your registration first.</p>
+      <button class="btn ghost" id="refreshBtn">Check again</button>
     </div>
     <div id="punchBox" class="stack" hidden>
       <button class="btn in" data-punch="IN">Time In</button>
       <button class="btn out" data-punch="OUT">Time Out</button>
-      <button class="btn ghost" id="logsBtn">Mga log ko</button>
+      <button class="btn ghost" id="logsBtn">My logs</button>
     </div>
     <div id="queueBox" class="panel" hidden>
       <strong id="queueText"></strong>
       <p id="queueError"></p>
-      <button class="btn ghost" id="syncBtn">Ipadala ngayon</button>
+      <button class="btn ghost" id="syncBtn">Send now</button>
     </div>
-    <button class="link" id="switchBtn">Mag-logout sa phone na ito</button>
+    <button class="link" id="switchBtn">Log out of this phone</button>
   </div>
 </main>
 
 <main id="logs" class="screen" hidden>
-  <header class="bar"><button class="back" data-home aria-label="Bumalik">&#8592;</button><h2>Mga log ko</h2></header>
+  <header class="bar"><button class="back" data-home aria-label="Back">&#8592;</button><h2>My logs</h2></header>
   <div class="months">
-    <button class="back" id="prevMonth" aria-label="Nakaraang buwan">&#8249;</button>
+    <button class="back" id="prevMonth" aria-label="Previous month">&#8249;</button>
     <strong id="monthName" aria-live="polite"></strong>
-    <button class="back" id="nextMonth" aria-label="Susunod na buwan">&#8250;</button>
+    <button class="back" id="nextMonth" aria-label="Next month">&#8250;</button>
   </div>
   <p id="logsMsg" class="hint center" role="status"></p>
   <div id="logsList"></div>
 </main>
 
 <main id="scan" class="screen dark" hidden>
-  <header class="bar"><button class="back" data-home aria-label="Ikansela">&#10005;</button><h2 id="scanTitle"></h2></header>
+  <header class="bar"><button class="back" data-home aria-label="Cancel">&#10005;</button><h2 id="scanTitle"></h2></header>
   <div class="viewer">
     <video id="video" playsinline muted autoplay></video>
     <div class="oval" id="oval"></div>
@@ -102,14 +104,14 @@
 </main>
 
 <main id="preview" class="screen" hidden>
-  <header class="bar"><button class="back" data-home aria-label="Ikansela">&#10005;</button><h2 id="previewTitle"></h2></header>
-  <img id="previewImg" alt="Nakuhang photo">
+  <header class="bar"><button class="back" data-home aria-label="Cancel">&#10005;</button><h2 id="previewTitle"></h2></header>
+  <img id="previewImg" alt="Captured photo">
   <div class="stack bottom">
     <p id="gpsText" class="hint center"></p>
     <p class="error center" id="previewError" role="alert"></p>
     <button class="btn primary" id="submitBtn">Submit</button>
     <button class="btn ghost" id="retryBtn">Retry</button>
-    <button class="link" id="reviewBtn" hidden>Ipadala para i-review ng admin</button>
+    <button class="link" id="reviewBtn" hidden>Send for admin review</button>
   </div>
 </main>
 
@@ -119,8 +121,14 @@
     <h1 id="resultTitle"></h1>
     <p id="resultText"></p>
   </div>
-  <div class="stack bottom"><button class="btn primary" data-home>Okay</button></div>
+  <div class="stack bottom"><button class="btn primary" data-home>OK</button></div>
 </main>
+
+<dialog id="popup">
+  <h2 id="popupTitle"></h2>
+  <p id="popupText"></p>
+  <div><button class="btn ghost" id="popupNo">Cancel</button><button class="btn primary" id="popupYes"></button></div>
+</dialog>
 
 <script src="config.js"></script>
 <script src="lib/face-api.js" defer></script>

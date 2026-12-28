@@ -40,8 +40,24 @@ async function api(action, data = {}) {
     return out;
   } catch (err) {
     if (err instanceof ApiError) throw err;
-    throw new ApiError('NETWORK', 'Hindi maabot ang server. I-check ang internet.');
+    throw new ApiError('NETWORK', 'Can\'t reach the server. Check your internet.');
   } finally { clearTimeout(timer); }
+}
+
+/* ---------- POPUP ---------- */
+/** Sariling popup para walang lumabas na web address. May Cancel lang kapag may "yes" na label. */
+function popup(title, text, yes) {
+  const box = $('popup');
+  if (box.open) box.close('');
+  $('popupTitle').textContent = title;
+  $('popupText').textContent = text;
+  $('popupYes').textContent = yes || 'OK';
+  $('popupNo').hidden = !yes;
+  $('popupYes').onclick = () => box.close('yes');
+  $('popupNo').onclick = () => box.close('');
+  box.returnValue = '';
+  box.showModal();
+  return new Promise(done => { box.addEventListener('close', () => done(box.returnValue === 'yes'), { once: true }); });
 }
 
 /* ---------- SCREENS ---------- */
@@ -59,7 +75,7 @@ function goHome() {
   if (!session) return show('welcome');
   show('home');
   renderHome();
-  refreshMe();
+  update();
 }
 window.addEventListener('popstate', () => { if (!busy) goHome(); });
 
@@ -73,10 +89,10 @@ function renderHome() {
   $('pendingBox').hidden = active;
   $('punchBox').hidden = !active;
   const last = session.last;
-  $('lastPunch').textContent = last ? `Huling record: ${last.type}, ${fmtDate(last.time)}, ${fmtTime(last.time)}` : '';
+  $('lastPunch').textContent = last ? `Last record: ${last.type}, ${fmtDate(last.time)}, ${fmtTime(last.time)}` : '';
   const n = read(QUEUE, []).length;
   $('queueBox').hidden = !n;
-  $('queueText').textContent = `${n} record na hindi pa naipapadala`;
+  $('queueText').textContent = `${n} ${n === 1 ? 'record' : 'records'} not sent yet`;
   tick();
 }
 function tick() {
@@ -85,7 +101,9 @@ function tick() {
   $('today').textContent = fmtDate(Date.now());
 }
 setInterval(tick, 1000);
-setInterval(() => { if (current === 'home' && !document.hidden) refreshMe(); }, 300000);
+setInterval(() => { if (current === 'home' && !document.hidden) update(); }, 300000);
+
+const update = () => { if (session && read(QUEUE, []).length) sync(); else refreshMe(); };
 
 async function refreshMe() {
   if (!session) return;
@@ -100,7 +118,7 @@ async function refreshMe() {
     if (err.code === 'AUTH' || err.code === 'INACTIVE') {
       // Hindi binubura ang mga naka-queue na record
       setSession(null);
-      if (current === 'home') { goHome(); alert(err.message); }
+      if (current === 'home') { goHome(); popup('Please note', err.message); }
       return;
     }
     if (err.code !== 'NETWORK') console.warn(err);
@@ -151,7 +169,7 @@ async function startScan(newJob, push = true) {
   $('scanTitle').textContent = job.title;
   show('scan', push);
   const id = ++scanId;
-  say('Binubuksan ang camera…');
+  say('Opening the camera…');
   if (job.kind === 'punch') gps = getGps();
   try {
     const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } });
@@ -162,18 +180,18 @@ async function startScan(newJob, push = true) {
   } catch (err) {
     if (id !== scanId) return;
     return say(err.name === 'NotAllowedError'
-      ? 'Naka-block ang camera. I-allow ito sa permissions ng browser, tapos subukan ulit.'
-      : 'Hindi mabuksan ang camera. Isara ang ibang app na gumagamit nito, tapos subukan ulit.');
+      ? 'The camera is blocked. Allow it in your phone settings, then try again.'
+      : 'The camera didn\'t open. Close other apps that use it, then try again.');
   }
-  say('Inihahanda ang face scan…');
+  say('Preparing the face scan…');
   try { await loadModels(); } catch (err) {
     console.error(err);
-    if (id === scanId) say('Hindi na-load ang face scan. I-check ang internet, tapos buksan ulit ang app.');
+    if (id === scanId) say('The face scan didn\'t load. Check your internet, then reopen the app.');
     return;
   }
   try { await runScan(id); } catch (err) {
     console.error(err);
-    if (id === scanId) say('Nagka-problema ang scan. Isara at subukan ulit.');
+    if (id === scanId) say('The scan ran into a problem. Close it and try again.');
   }
 }
 
@@ -209,26 +227,26 @@ async function runScan(id) {
       // Uulit sa simula kapag nawala ang mukha, para hindi mapalitan ng ibang tao sa gitna ng scan
       lostAt ||= Date.now();
       if (faces.length > 1 || Date.now() - lostAt > 1500) { step = 'front'; samples = []; }
-      say(faces.length ? 'Isang mukha lang dapat ang nasa camera.' : tooDark() ? 'Masyadong madilim. Itodo ang brightness ng phone at lumapit.' : 'Ilagay ang mukha sa loob ng bilog.');
+      say(faces.length ? 'Only one face should be in view.' : tooDark() ? 'Too dark. Move to a brighter spot or raise your screen brightness.' : 'Place your face inside the oval.');
       continue;
     }
     lostAt = 0;
     const face = faces[0], box = face.detection.box;
     const size = box.width / Math.min(video.videoWidth, video.videoHeight);
     const cx = (box.x + box.width / 2) / video.videoWidth;
-    if (size < 0.28) { samples = []; say('Lumapit nang kaunti.'); continue; }
-    if (size > 0.85) { samples = []; say('Lumayo nang kaunti.'); continue; }
-    if (cx < 0.25 || cx > 0.75) { samples = []; say('Igitna ang mukha.'); continue; }
+    if (size < 0.28) { samples = []; say('Move a little closer.'); continue; }
+    if (size > 0.85) { samples = []; say('Move back a little.'); continue; }
+    if (cx < 0.25 || cx > 0.75) { samples = []; say('Center your face.'); continue; }
 
     const y = yaw(face.landmarks), front = y > 0.38 && y < 0.62;
     if (step === 'front') {
-      say('Tumingin nang diretso sa camera.', front);
+      say('Look straight at the camera.', front);
       if (front) step = 'turn';
     } else if (step === 'turn') {
-      say(turnLeft ? 'Dahan-dahang lumingon sa kaliwa mo.' : 'Dahan-dahang lumingon sa kanan mo.', true);
+      say(turnLeft ? 'Slowly turn your head to your left.' : 'Slowly turn your head to your right.', true);
       if (turnLeft ? y > 0.67 : y < 0.33) step = 'final';
     } else {
-      say('Humarap ulit at huwag gumalaw.', front);
+      say('Face forward again and hold still.', front);
       if (!front) { samples = []; continue; }
       const full = await faceapi.detectSingleFace(video, opts).withFaceLandmarks().withFaceDescriptor();
       if (id !== scanId) return;
@@ -270,10 +288,10 @@ function showPreview() {
   show('preview');
   if (job.kind === 'punch') {
     const mine = shot;
-    $('gpsText').textContent = 'Kinukuha ang location…';
+    $('gpsText').textContent = 'Getting your location…';
     gps.then(g => {
       if (shot !== mine) return;
-      $('gpsText').textContent = g ? `Nakuha ang location (±${Math.round(g.acc)} m)` : 'Walang GPS. I-on ang location at mag-Retry, o i-submit para i-review ng admin.';
+      $('gpsText').textContent = g ? `Location found (±${Math.round(g.acc)} m)` : 'No GPS. Turn on location and tap Retry, or submit for admin review.';
     });
   }
 }
@@ -282,13 +300,13 @@ function setBusy(on) {
   busy = on;
   ['submitBtn', 'retryBtn', 'reviewBtn'].forEach(b => { $(b).disabled = on; });
   document.querySelector('#preview .back').disabled = on;
-  $('submitBtn').textContent = on ? 'Ipinapadala…' : 'Submit';
+  $('submitBtn').textContent = on ? 'Sending…' : 'Submit';
 }
 
 async function submit(allowReview) {
   if (busy || !shot) return;
   if (Date.now() - shot.at > PREVIEW_LIMIT) {
-    $('previewError').textContent = 'Luma na ang scan na ito. Pindutin ang Retry.';
+    $('previewError').textContent = 'This scan has expired. Tap Retry.';
     $('submitBtn').hidden = true;
     $('reviewBtn').hidden = true;
     return;
@@ -304,15 +322,15 @@ async function submit(allowReview) {
       $('submitBtn').hidden = true;
       $('reviewBtn').hidden = misses < 3;
     }
-    if (err.code === 'AUTH' || err.code === 'INACTIVE') { alert(err.message); setSession(null); goHome(); }
+    if (err.code === 'AUTH' || err.code === 'INACTIVE') { popup('Please note', err.message); setSession(null); goHome(); }
   } finally { setBusy(false); }
 }
 
 async function submitRegister() {
-  const r = await api('register', { empNo: job.empNo, pin: job.pin, consent: true, descriptor: shot.descriptor, photo: shot.photo });
+  const r = await api('register', { empNo: job.empNo, fullName: job.fullName, nickname: job.nickname, pin: job.pin, consent: true, descriptor: shot.descriptor, photo: shot.photo });
   setSession({ empNo: r.empNo, name: r.name, status: r.status, token: r.token, last: null });
   $('registerForm').reset();
-  result('', 'Registered ka na', 'Hintayin ang approval ng admin bago ka makapag-time in.', r.name);
+  result('', 'You\'re registered', 'Wait for admin approval before you time in.', r.name);
 }
 
 async function submitPunch(allowReview) {
@@ -327,15 +345,15 @@ async function submitPunch(allowReview) {
     const r = await sendPunch(rec);
     misses = 0;
     setSession({ ...session, last: { type: r.type, time: r.time } });
-    result(color, fmtTime(r.time), [r.location, r.status === 'For Review' ? 'Naka-tag para sa review ng admin.' : ''].filter(Boolean).join('. '), label + ' saved');
+    result(color, fmtTime(r.time), [r.location, r.status === 'For Review' ? 'Marked for admin review.' : ''].filter(Boolean).join('. '), label + ' saved');
   } catch (err) {
-    if (err.code !== 'NETWORK') throw err;
+    if (err.code !== 'NETWORK' && err.code !== 'BUSY') throw err;
     // Offline: itabi sa phone. Mapupunta sa For Review kung hindi tugma ang mukha.
     const q = read(QUEUE, []);
     q.push({ ...rec, allowReview: true });
-    if (!write(QUEUE, q)) throw new ApiError('FULL', 'Hindi naitabi ang record. Puno na ang storage. Kumonekta sa internet at subukan ulit.');
+    if (!write(QUEUE, q)) throw new ApiError('FULL', 'The record was not saved because phone storage is full. Connect to the internet and try again.');
     tellPhone();
-    result(color, fmtTime(shot.at), 'Walang internet. Nakatabi muna ito sa phone at ipapadala kapag may signal at bukas ang app.', label + ' hindi pa naipapadala');
+    result(color, fmtTime(shot.at), (err.code === 'BUSY' ? 'The server is busy.' : 'Can\'t reach the server.') + ' Saved on this phone for now. It will be sent automatically while the app is open and online.', label + ' not sent yet');
   }
 }
 
@@ -360,7 +378,7 @@ async function sync() {
   try {
     for (const rec of read(QUEUE, [])) {
       if (!session) break;
-      if (rec.empNo !== session.empNo) { problem = `May record si Employee ${rec.empNo}. Siya dapat ang mag-login para maipadala ito.`; continue; }
+      if (rec.empNo !== session.empNo) { problem = `Employee ${rec.empNo} has an unsent record. They need to log in to send it.`; continue; }
       try {
         await sendPunch(rec);
         write(QUEUE, read(QUEUE, []).filter(q => q.recordId !== rec.recordId));
@@ -379,11 +397,11 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && cu
 /* ---------- MGA LOG ---------- */
 const monthOf = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
 let month = '';
-const NOTES = { 'For Review': 'Nire-review ng admin', 'Late Sync': 'Offline scan, na-late ang padala' };
+const NOTES = { 'For Review': 'Under admin review', 'Late Sync': 'Offline scan, sent late' };
 
 function drawLogs(logs) {
   const mine = read(QUEUE, []).filter(q => session && q.empNo === session.empNo && monthOf(q.capturedAt) === month)
-    .map(q => ({ type: q.type === 'IN' ? 'Time In' : 'Time Out', time: q.capturedAt, location: '', status: 'Hindi pa naipapadala' }));
+    .map(q => ({ type: q.type === 'IN' ? 'Time In' : 'Time Out', time: q.capturedAt, location: '', status: 'Not sent yet' }));
   const all = [...logs, ...mine].sort((a, b) => a.time - b.time);
   const days = new Map();
   all.forEach(l => { const d = fmtDate(l.time); days.set(d, [...(days.get(d) || []), l]); });
@@ -406,16 +424,16 @@ async function loadLogs(m) {
   const mine = month = m;
   $('monthName').textContent = new Date(m + '-15T00:00:00Z').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   $('nextMonth').disabled = m >= monthOf(Date.now());
-  $('logsMsg').textContent = 'Kinukuha ang mga log…';
+  $('logsMsg').textContent = 'Loading your logs…';
   drawLogs([]);
   try {
     const r = await api('logs', { empNo: session.empNo, token: session.token, month: m });
     if (month !== mine || !session) return;
-    $('logsMsg').textContent = drawLogs(r.logs) ? '' : 'Walang log sa buwang ito.';
+    $('logsMsg').textContent = drawLogs(r.logs) ? '' : 'No logs this month.';
   } catch (err) {
     if (month !== mine) return;
     $('logsMsg').textContent = err.message;
-    if (current === 'logs' && (err.code === 'AUTH' || err.code === 'INACTIVE')) { setSession(null); goHome(); alert(err.message); }
+    if (current === 'logs' && (err.code === 'AUTH' || err.code === 'INACTIVE')) { setSession(null); goHome(); popup('Please note', err.message); }
   }
 }
 function moveMonth(step) {
@@ -441,27 +459,30 @@ $('reviewBtn').onclick = () => submit(true);
 $('retryBtn').onclick = () => { if (!busy) startScan(job, false); };
 $('syncBtn').onclick = sync;
 $('refreshBtn').onclick = async () => { $('refreshBtn').disabled = true; await refreshMe(); $('refreshBtn').disabled = false; };
-$('switchBtn').onclick = () => {
-  if (read(QUEUE, []).length) return alert('May record pang hindi naipapadala. Ipadala muna ito bago mag-logout.');
-  if (confirm('Mag-logout sa phone na ito? Kakailanganin ang PIN para makabalik.')) { setSession(null); goHome(); }
+$('switchBtn').onclick = async () => {
+  if (read(QUEUE, []).length) return popup('Unsent records', 'Send your unsent records before you log out.');
+  if (await popup('Log out?', 'You will need your Employee Number and PIN to log back in.', 'Log out')) { setSession(null); goHome(); }
 };
 
+const NAME = /^[A-Za-zÀ-ɏ][A-Za-zÀ-ɏ .,'-]*$/;
 $('registerForm').onsubmit = e => {
   e.preventDefault();
   const f = e.target, error = f.querySelector('.error'), v = n => f.elements[n].value.trim();
-  const problem = !v('empNo') ? 'Ilagay ang Employee Number.'
-    : !/^\d{6}$/.test(v('pin')) ? 'Dapat 6 na numero ang PIN.'
-    : v('pin') !== v('pin2') ? 'Hindi magkapareho ang PIN.'
-    : !f.elements.consent.checked ? 'Kailangan ang consent para makapag-register.' : '';
+  const problem = !v('empNo') ? 'Enter your Employee Number.'
+    : !NAME.test(v('fullName')) ? 'Enter your full name, letters only.'
+    : !NAME.test(v('nickname')) ? 'Enter your nickname, letters only.'
+    : !/^\d{6}$/.test(v('pin')) ? 'Your PIN must be 6 digits.'
+    : v('pin') !== v('pin2') ? 'The PINs don\'t match.'
+    : !f.elements.consent.checked ? 'Please agree to the privacy notice to register.' : '';
   error.textContent = problem;
-  if (!problem) startScan({ kind: 'register', title: 'Face registration', empNo: v('empNo'), pin: v('pin') });
+  if (!problem) startScan({ kind: 'register', title: 'Face registration', empNo: v('empNo'), fullName: v('fullName'), nickname: v('nickname'), pin: v('pin') });
 };
 
 $('loginForm').onsubmit = async e => {
   e.preventDefault();
   const f = e.target, error = f.querySelector('.error'), btn = f.querySelector('.btn');
   error.textContent = '';
-  btn.disabled = true; btn.textContent = 'Nagla-login…';
+  btn.disabled = true; btn.textContent = 'Logging in…';
   try {
     const r = await api('login', { empNo: f.elements.empNo.value.trim(), pin: f.elements.pin.value });
     setSession({ empNo: r.empNo, name: r.name, status: r.status, token: r.token, last: r.last });
@@ -469,7 +490,7 @@ $('loginForm').onsubmit = async e => {
     goHome();
     sync();
   } catch (err) { error.textContent = err.message; }
-  finally { btn.disabled = false; btn.textContent = 'Mag-login'; }
+  finally { btn.disabled = false; btn.textContent = 'Log in'; }
 };
 
 /* ---------- START ---------- */
@@ -477,6 +498,6 @@ tellPhone();
 goHome();
 if (read(QUEUE, []).length) sync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);
-if (!/^https?:\/\//.test(CFG.API_URL)) alert('Hindi pa naka-set ang API_URL sa config.js');
+if (!/^https?:\/\//.test(CFG.API_URL)) popup('Setup', 'API_URL is not set in config.js');
 loadModels().catch(console.warn);
 })();

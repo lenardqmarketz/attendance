@@ -1,18 +1,22 @@
 name: Setup app files
 on:
   push:
-    paths: [.github/workflows/setup.yml]
+    paths: [setup.sh]
 permissions:
   contents: write
+  pages: write
 jobs:
   setup:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - run: bash setup.sh
-      - run: |
+      - run: test -f setup.sh && bash setup.sh
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add attendance app"
+          git commit -m "Update attendance app"
           git push
+          gh api -X POST repos/$GITHUB_REPOSITORY/pages/builds

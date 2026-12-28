@@ -1,7 +1,7 @@
 // Palitan ang version number kapag may binago sa lib/ o models/.
-const CACHE = 'face-attendance-v1';
+const CACHE = 'face-attendance-v2';
 const FILES = [
-  './', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+  './', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg',
   'lib/face-api.js',
   'models/tiny_face_detector_model-weights_manifest.json', 'models/tiny_face_detector_model.bin',
   'models/face_landmark_68_model-weights_manifest.json', 'models/face_landmark_68_model.bin',

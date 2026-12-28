@@ -159,6 +159,17 @@ async function startScan(newJob, push = true) {
   }
 }
 
+/** Sinusukat ang liwanag sa gitna ng camera (0 hanggang 255) */
+const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+function tooDark() {
+  const w = video.videoWidth, h = video.videoHeight;
+  probe.drawImage(video, w * 0.25, h * 0.2, w * 0.5, h * 0.6, 0, 0, 24, 24);
+  const px = probe.getImageData(0, 0, 24, 24).data;
+  let sum = 0;
+  for (let i = 0; i < px.length; i += 4) sum += px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114;
+  return sum / 576 < 50;
+}
+
 /** 0.5 = nakaharap; mas mataas = nakalingon sa sariling kaliwa; mas mababa = sa kanan */
 function yaw(landmarks) {
   const p = landmarks.positions;
@@ -180,7 +191,7 @@ async function runScan(id) {
       // Uulit sa simula kapag nawala ang mukha, para hindi mapalitan ng ibang tao sa gitna ng scan
       lostAt ||= Date.now();
       if (faces.length > 1 || Date.now() - lostAt > 1500) { step = 'front'; samples = []; }
-      say(faces.length ? 'Isang mukha lang dapat ang nasa camera.' : 'Ilagay ang mukha sa loob ng bilog.');
+      say(faces.length ? 'Isang mukha lang dapat ang nasa camera.' : tooDark() ? 'Masyadong madilim. Itodo ang brightness ng phone at lumapit.' : 'Ilagay ang mukha sa loob ng bilog.');
       continue;
     }
     lostAt = 0;

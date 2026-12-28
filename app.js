@@ -9,7 +9,19 @@ const PREVIEW_LIMIT = 2 * 60 * 1000;   // Kailangang i-submit ang scan sa loob n
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 let session = read(SESSION, null);
-const setSession = s => { session = s; if (s) write(SESSION, s); else localStorage.removeItem(SESSION); };
+const setSession = s => { session = s; if (s) write(SESSION, s); else localStorage.removeItem(SESSION); tellPhone(); };
+
+/** Sa Android app lang: ipinapasa ang huling record para sa 6:10 PM na paalala. Kasama ang mga hindi pa naipapadala. */
+function tellPhone() {
+  const phone = window.AttendanceApp;
+  if (!phone) return;
+  const all = !session ? [] : read(QUEUE, []).filter(q => q.empNo === session.empNo)
+    .map(q => ({ type: q.type === 'IN' ? 'Time In' : 'Time Out', time: q.capturedAt }));
+  if (session && session.last) all.push(session.last);
+  const last = all.sort((a, b) => b.time - a.time)[0] || { type: '', time: 0 };
+  phone.setLast(last.type, last.time);
+  if (session && session.status === 'Active') phone.askNotifications();
+}
 
 /* ---------- API ---------- */
 class ApiError extends Error { constructor(code, message) { super(message); this.code = code; } }
@@ -45,8 +57,8 @@ function goHome() {
   job = null; shot = null;
   $('previewImg').removeAttribute('src');
   if (!session) return show('welcome');
-  renderHome();
   show('home');
+  renderHome();
 }
 window.addEventListener('popstate', () => { if (!busy) goHome(); });
 
@@ -316,6 +328,7 @@ async function submitPunch(allowReview) {
     const q = read(QUEUE, []);
     q.push({ ...rec, allowReview: true });
     if (!write(QUEUE, q)) throw new ApiError('FULL', 'Hindi naitabi ang record. Puno na ang storage. Kumonekta sa internet at subukan ulit.');
+    tellPhone();
     result(color, fmtTime(shot.at), 'Walang internet. Nakatabi muna ito sa phone at ipapadala kapag may signal at bukas ang app.', label + ' hindi pa naipapadala');
   }
 }
@@ -357,7 +370,58 @@ async function sync() {
 window.addEventListener('online', sync);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && current === 'home') { read(QUEUE, []).length ? sync() : refreshMe(); } });
 
+/* ---------- MGA LOG ---------- */
+const monthOf = t => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
+let month = '';
+const NOTES = { 'For Review': 'Nire-review ng admin', 'Late Sync': 'Offline scan, na-late ang padala' };
+
+function drawLogs(logs) {
+  const mine = read(QUEUE, []).filter(q => session && q.empNo === session.empNo && monthOf(q.capturedAt) === month)
+    .map(q => ({ type: q.type === 'IN' ? 'Time In' : 'Time Out', time: q.capturedAt, location: '', status: 'Hindi pa naipapadala' }));
+  const all = [...logs, ...mine].sort((a, b) => a.time - b.time);
+  const days = new Map();
+  all.forEach(l => { const d = fmtDate(l.time); days.set(d, [...(days.get(d) || []), l]); });
+  const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
+  $('logsList').replaceChildren(...[...days].reverse().map(([day, items]) => {
+    const card = make('section', 'day', '');
+    card.append(make('h3', '', day), ...items.map(l => {
+      const row = make('div', 'log', '');
+      row.append(make('span', '', l.type), make('b', '', fmtTime(l.time)));
+      const note = [l.location, l.status === 'OK' ? '' : NOTES[l.status] || l.status].filter(Boolean).join('. ');
+      if (note) row.append(make('small', '', note));
+      return row;
+    }));
+    return card;
+  }));
+  return all.length;
+}
+
+async function loadLogs(m) {
+  const mine = month = m;
+  $('monthName').textContent = new Date(m + '-15T00:00:00Z').toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  $('nextMonth').disabled = m >= monthOf(Date.now());
+  $('logsMsg').textContent = 'Kinukuha ang mga log…';
+  drawLogs([]);
+  try {
+    const r = await api('logs', { empNo: session.empNo, token: session.token, month: m });
+    if (month !== mine || !session) return;
+    $('logsMsg').textContent = drawLogs(r.logs) ? '' : 'Walang log sa buwang ito.';
+  } catch (err) {
+    if (month !== mine) return;
+    $('logsMsg').textContent = err.message;
+    if (current === 'logs' && (err.code === 'AUTH' || err.code === 'INACTIVE')) { setSession(null); goHome(); alert(err.message); }
+  }
+}
+function moveMonth(step) {
+  const d = new Date(month + '-15T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() + step);
+  loadLogs(d.toISOString().slice(0, 7));
+}
+
 /* ---------- EVENTS ---------- */
+$('logsBtn').onclick = () => { show('logs', true); loadLogs(monthOf(Date.now())); };
+$('prevMonth').onclick = () => moveMonth(-1);
+$('nextMonth').onclick = () => moveMonth(1);
 document.querySelectorAll('[data-company]').forEach(e => { e.textContent = CFG.COMPANY; });
 document.querySelectorAll('[data-appname]').forEach(e => { e.textContent = CFG.APP_NAME; });
 document.querySelectorAll('[data-privacy]').forEach(e => { e.textContent = CFG.PRIVACY_CONTACT; });
@@ -403,6 +467,7 @@ $('loginForm').onsubmit = async e => {
 };
 
 /* ---------- START ---------- */
+tellPhone();
 goHome();
 if (read(QUEUE, []).length) sync(); else refreshMe();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);

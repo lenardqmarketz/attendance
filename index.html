@@ -70,6 +70,7 @@
     <div id="punchBox" class="stack" hidden>
       <button class="btn in" data-punch="IN">Time In</button>
       <button class="btn out" data-punch="OUT">Time Out</button>
+      <button class="btn ghost" id="logsBtn">Mga log ko</button>
     </div>
     <div id="queueBox" class="panel" hidden>
       <strong id="queueText"></strong>
@@ -78,6 +79,17 @@
     </div>
     <button class="link" id="switchBtn">Mag-logout sa phone na ito</button>
   </div>
+</main>
+
+<main id="logs" class="screen" hidden>
+  <header class="bar"><button class="back" data-home aria-label="Bumalik">&#8592;</button><h2>Mga log ko</h2></header>
+  <div class="months">
+    <button class="back" id="prevMonth" aria-label="Nakaraang buwan">&#8249;</button>
+    <strong id="monthName" aria-live="polite"></strong>
+    <button class="back" id="nextMonth" aria-label="Susunod na buwan">&#8250;</button>
+  </div>
+  <p id="logsMsg" class="hint center" role="status"></p>
+  <div id="logsList"></div>
 </main>
 
 <main id="scan" class="screen dark" hidden>

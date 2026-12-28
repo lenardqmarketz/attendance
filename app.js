@@ -59,6 +59,7 @@ function goHome() {
   if (!session) return show('welcome');
   show('home');
   renderHome();
+  refreshMe();
 }
 window.addEventListener('popstate', () => { if (!busy) goHome(); });
 
@@ -84,13 +85,18 @@ function tick() {
   $('today').textContent = fmtDate(Date.now());
 }
 setInterval(tick, 1000);
+setInterval(() => { if (current === 'home' && !document.hidden) refreshMe(); }, 300000);
 
 async function refreshMe() {
   if (!session) return;
+  const mine = session;
   try {
-    const me = await api('me', { empNo: session.empNo, token: session.token });
+    const me = await api('me', { empNo: mine.empNo, token: mine.token });
+    // Huwag gamitin ang lumang sagot kung may bagong record o nag-logout habang naghihintay
+    if (session !== mine) return;
     setSession({ ...session, name: me.name, status: me.status, last: me.last });
   } catch (err) {
+    if (session !== mine) return;
     if (err.code === 'AUTH' || err.code === 'INACTIVE') {
       // Hindi binubura ang mga naka-queue na record
       setSession(null);
@@ -469,7 +475,7 @@ $('loginForm').onsubmit = async e => {
 /* ---------- START ---------- */
 tellPhone();
 goHome();
-if (read(QUEUE, []).length) sync(); else refreshMe();
+if (read(QUEUE, []).length) sync();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(console.warn);
 if (!/^https?:\/\//.test(CFG.API_URL)) alert('Hindi pa naka-set ang API_URL sa config.js');
 loadModels().catch(console.warn);

@@ -1,5 +1,5 @@
 // Palitan ang version number kapag may binago sa lib/ o models/.
-const CACHE = 'face-attendance-v4';
+const CACHE = 'face-attendance-v5';
 const FILES = [
   './', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'logo.svg',
   'lib/face-api.js',
